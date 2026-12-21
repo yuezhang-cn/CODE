@@ -1,0 +1,103 @@
+model:
+  NAME: BaseCls
+  encoder_args:
+    NAME: PointMambaEncoder
+    in_channels: 6
+    embed_dim: 96
+    groups: 1
+    res_expansion: 1.0
+    activation: "relu"
+    bias: False
+    use_xyz: True
+    normalize: "anchor"
+    dim_expansion: [1, 2, 2, 2]
+    pre_blocks: [1, 1, 1, 1]
+    mamba_blocks: [1, 2, 2, 4]
+    pos_blocks: [0, 0, 0, 0]
+    k_neighbors: [12, 12, 12, 12]
+    reducers: [4, 4, 2, 2]
+    rms_norm: True
+    residual_in_fp32: True
+    fused_add_norm: True
+    bimamba_type: "v2"
+    drop_path_rate: 0.1
+    mamba_pos: True
+    mamba_layers_orders: ["xyz", "xzy", "yxz", "yzx", "zxy", "zyx", "hilbert", "z", "z-trans"]
+    use_order_prompt: True
+    prompt_num_per_order: 6
+    use_windows: False
+    windows_size: [1024, 512, 256, 128]
+    grid_size: 0.04
+    combine_pos: False
+
+    use_dipvnet: False # whether to enable dipvnet or not
+    dipvnet_k: 12
+
+  cls_args:
+    NAME: ClsHead
+    num_classes: 2
+    mlps: [512, 256]
+    norm_args:
+      norm: 'bn1d'
+
+# Optimizer
+lr: 0.0002
+optimizer:
+ NAME: 'adamw'
+ weight_decay: 0.05
+
+sched: cosine
+epochs: 600
+warmup_epochs: 5
+min_lr: 1.0e-5
+t_max: 200
+
+# Dataset
+# num_points: 512
+num_points: 1024 # num_points and voxel_max should be consistent.
+# num_points: 2048
+
+dataset:
+  common:
+    NAME: IntraClsDataset
+    data_root: data/IntrA
+    voxel_size: 0.04
+    
+    # voxel_max: 512
+    voxel_max: 1024
+    # voxel_max: 2048
+    
+    test_fold: 0 # specific coverage during five-fold cross-validation
+    use_normals: True
+  train:
+    split: train
+    loop: 30
+    presample: False
+  val:
+    split: val
+    presample: False
+
+datatransforms:
+  train: [PointsToTensor, PointCloudScaling, PointCloudXYZAlign, PointCloudRotation, PointCloudJitter]
+  val: [PointsToTensor, PointCloudXYZAlign]
+  kwargs:
+    jitter_sigma: 0.01
+    jitter_clip: 0.05
+    scale: [0.8, 1.2]
+    gravity_dim: 2
+    angle: [0, 1.0, 0]
+
+batch_size: 64
+dataloader:
+  num_workers: 8
+
+num_classes: 2
+criterion_args:
+  NAME: FocalLoss
+  gamma: 2.0
+  alpha: 0.25
+  size_average: True                
+
+print_freq: 10
+val_freq: 1
+grad_norm_clip: 1
